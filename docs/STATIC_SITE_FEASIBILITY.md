@@ -120,10 +120,14 @@ double-compress, so the browser gets the stream the build script produced.
 ```
 site/
   index.html            page, inline CSS, light/dark
-  js/weather.js         Open-Meteo fetch + 6-hour bucketing
+  js/weather.js         Open-Meteo fetch + 6-hour bucketing, model-run metadata
   js/hydrology.js       FAO56 / PDM / routing / ModelFun
   js/emulator.js        depth cubics + the percentile shortcut
-  js/app.js             orchestration, Leaflet map, canvas overlay, chart
+  js/timeline.js        per-step depth -> flood arrival time and duration
+  js/format.js          WIB (UTC+7) DD/MM/YYYY times, m²/km² areas
+  js/export.js          CSV export (PDF goes through the print stylesheet)
+  js/app.js             orchestration, Leaflet map, canvas overlay, chart,
+                        freshness checks and warnings
   data/                 packed model data, committed
   test/parity.test.mjs  checks the JS against the MATLAB reference
 core/scripts/build_static_data.py

@@ -21,6 +21,8 @@
     --line:           #0d366b;
     --accent:         #2a78d6;
     --critical:       #d03b3b;
+    --warn:           #b86e00;
+    --ok:             #2f7d3e;
     --border:         rgba(11,11,11,.10);
     --shadow:         0 1px 3px rgba(11,11,11,.10);
   }
@@ -38,6 +40,9 @@
       --band-inner:   #3987e5;
       --line:         #9ec5f4;
       --accent:       #3987e5;
+      --critical:     #e5534b;
+      --warn:         #e2a03f;
+      --ok:           #57b26a;
       --border:       rgba(255,255,255,.12);
       --shadow:       0 1px 3px rgba(0,0,0,.5);
     }
@@ -47,7 +52,8 @@
     --surface: #1a1a19; --plane: #0d0d0d; --ink: #fff; --ink-2: #c3c2b7;
     --ink-muted: #898781; --grid: #2c2c2a; --rule: #383835;
     --band-outer: #1c5cab; --band-inner: #3987e5; --line: #9ec5f4;
-    --accent: #3987e5; --border: rgba(255,255,255,.12); --shadow: 0 1px 3px rgba(0,0,0,.5);
+    --accent: #3987e5; --critical: #e5534b; --warn: #e2a03f; --ok: #57b26a;
+    --border: rgba(255,255,255,.12); --shadow: 0 1px 3px rgba(0,0,0,.5);
   }
 
   * { box-sizing: border-box; }
@@ -79,13 +85,28 @@
   }
   .panel h2 {
     margin: 0 0 2px; font-size: 15px; font-weight: 650;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   }
   .panel p.sub { margin: 0 0 14px; font-size: 13px; color: var(--ink-2); }
+
+  button { font: inherit; }
+  .btn {
+    appearance: none; border: 1px solid var(--rule); border-radius: 7px; background: var(--plane);
+    cursor: pointer; padding: 7px 12px; font-size: 13px; color: var(--ink); min-height: 36px;
+  }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .icon-btn {
+    appearance: none; border: 1px solid var(--rule); border-radius: 7px; background: var(--plane);
+    cursor: pointer; color: var(--ink); width: 44px; height: 40px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+  }
+  .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
 
   /* Controls sit in one row above the charts. */
   .controls { display: flex; flex-wrap: wrap; gap: 18px 24px; align-items: flex-end; }
   .control { display: flex; flex-direction: column; gap: 5px; }
-  .control > label {
+  .control > label, .control-label {
     font-size: 12px; font-weight: 600; color: var(--ink-2);
     text-transform: uppercase; letter-spacing: .04em;
   }
@@ -103,7 +124,22 @@
   .readout { font-variant-numeric: tabular-nums; font-weight: 650; font-size: 15px; }
   label.check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); min-height: 36px; }
 
-  #chart { width: 100%; height: 300px; display: block; }
+  /* Flow: the slider for speed, the buttons and number box for precision. */
+  .flow-control { min-width: min(100%, 340px); }
+  .flow-control input[type="range"] { width: 100%; }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper .btn { min-width: 44px; min-height: 40px; padding: 6px 8px; font-variant-numeric: tabular-nums; }
+  .flow-value { display: inline-flex; align-items: baseline; gap: 5px; margin: 0 4px; }
+  .flow-value input {
+    width: 4.6em; min-height: 40px; padding: 6px 8px; text-align: right;
+    font: inherit; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums;
+    color: var(--ink); background: var(--surface);
+    border: 1px solid var(--rule); border-radius: 7px;
+  }
+  .flow-value input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .flow-value span { font-size: 13px; color: var(--ink-2); }
+
+  #chart { width: 100%; height: 320px; display: block; }
   #map { width: 100%; height: 460px; border-radius: 8px; background: var(--plane); }
 
   .stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; }
@@ -113,6 +149,7 @@
   }
   .stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-muted); }
   .stat .v { font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .stat .v.small { font-size: 16px; }
 
   .notice {
     display: flex; gap: 10px; align-items: flex-start;
@@ -128,18 +165,87 @@
   }
   .notice.info .icon { color: var(--accent); }
 
+  /* Freshness banner: sticks to the top so a late or stale forecast is never
+     on screen without it. */
+  .banner {
+    position: sticky; top: 0; z-index: 1200;
+    padding: 10px 20px; border-bottom: 2px solid var(--warn);
+    background: color-mix(in srgb, var(--warn) 16%, var(--surface));
+    color: var(--ink); font-size: 13.5px;
+  }
+  .banner.stale {
+    border-bottom-color: var(--critical);
+    background: color-mix(in srgb, var(--critical) 16%, var(--surface));
+  }
+  .banner-inner { max-width: 1140px; margin: 0 auto; display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .banner .icon {
+    flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex;
+    align-items: center; justify-content: center; font-weight: 800; font-size: 14px;
+    background: var(--warn); color: #fff;
+  }
+  .banner.stale .icon { background: var(--critical); }
+  .banner-text { flex: 1 1 320px; min-width: 0; }
+  .banner-text strong { display: block; font-size: 14.5px; }
+  .banner-text ul { margin: 3px 0 0; padding-left: 18px; }
+  .banner-text li { margin: 2px 0; }
+  .banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .banner-actions .btn { background: var(--surface); }
+
+  .stale-badge {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+    color: #fff; background: var(--critical); border-radius: 4px; padding: 1px 6px;
+  }
+  body.is-stale .panel.dated { border-left: 4px solid var(--critical); }
+
+  /* Forecast information: issue time, computed time, cadence, validity. */
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .fact { padding: 10px 12px; background: var(--plane); border: 1px solid var(--border); border-radius: 8px; }
+  .fact .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-muted); }
+  .fact .v { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .fact .d { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+  .info-foot { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; margin-top: 12px; }
+  .fresh-pill {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px;
+    color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+  }
+  .fresh-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .fresh-pill.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+  .fresh-pill.stale { color: var(--critical); background: color-mix(in srgb, var(--critical) 12%, var(--surface)); border-color: color-mix(in srgb, var(--critical) 40%, transparent); }
+  .export { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .export > span { font-size: 12px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+
   table.summary { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   table.summary th, table.summary td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--grid); }
   table.summary th:first-child, table.summary td:first-child { text-align: left; }
   table.summary th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-muted); font-weight: 600; }
-  table.summary td { font-variant-numeric: tabular-nums; }
+  table.summary td { font-variant-numeric: tabular-nums; white-space: nowrap; }
   table.summary tr.flooding td { color: var(--critical); font-weight: 600; }
+  table.summary tr.today td:first-child { font-weight: 650; }
+  .tag {
+    display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px;
+    font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--plane); border: 1px solid var(--border);
+  }
+  .tag.today { color: #fff; background: var(--accent); border-color: var(--accent); }
   .scroll { overflow-x: auto; }
 
-  .legend { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12px; color: var(--ink-2); }
+  .legend { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12px; color: var(--ink-2); flex-wrap: wrap; row-gap: 8px; }
   .legend .ramp { width: 150px; height: 10px; border-radius: 2px;
     background: linear-gradient(to right, #cde2fb, #9ec5f4, #5598e7, #2a78d6, #1c5cab, #104281); }
   .legend .ticks { display: flex; justify-content: space-between; width: 150px; font-variant-numeric: tabular-nums; }
+  .legend .bins { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .legend .bin { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .legend .swatch { width: 14px; height: 12px; border-radius: 2px; flex: none; }
+  .legend .limit-swatch {
+    display: inline-block; width: 20px; height: 12px; border: 1.5px dashed var(--ink-2); border-radius: 2px;
+  }
+  .legend .sep { flex-basis: 100%; height: 0; }
+  .legend .hline { width: 14px; height: 0; border-top: 2px solid; flex: none; }
+  .legend .vline { width: 0; height: 12px; border-left: 2px dashed var(--critical); margin: 0 6px; flex: none; }
+  .chart-legend { margin-top: 4px; }
+  .legend .cells-note { color: var(--ink-muted); }
+  .note { font-size: 12.5px; color: var(--ink-2); margin: 10px 0 0; }
 
   footer { max-width: 1180px; margin: 0 auto; padding: 0 20px 40px; font-size: 12.5px; color: var(--ink-2); }
   footer h3 { font-size: 13px; margin: 0 0 6px; color: var(--ink); }
@@ -156,6 +262,10 @@
   @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 
   .leaflet-container { background: var(--plane); font: inherit; }
+  .leaflet-popup-content { font-size: 13px; line-height: 1.45; margin: 10px 14px; }
+  .leaflet-popup-content dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 12px; }
+  .leaflet-popup-content dt { color: #52514e; }
+  .leaflet-popup-content dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
 
   header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
   header .lang-switch { display: inline-flex; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; flex: none; }
@@ -168,23 +278,81 @@
   header .lang-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
   .map-tools { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; flex-wrap: wrap; }
-  .map-tools button {
-    appearance: none; border: 1px solid var(--rule); border-radius: 7px; background: var(--plane);
-    cursor: pointer; padding: 7px 12px; font: inherit; font-size: 13px; color: var(--ink);
-  }
-  .map-tools button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
-  .map-tools button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .map-tools .map-tools-end { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .map-tools button.btn[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
   .map-tools .locate-status { font-size: 12.5px; color: var(--ink-2); }
 
-  .legend { flex-wrap: wrap; row-gap: 8px; }
-  .legend .limit-swatch {
-    display: inline-block; width: 20px; height: 12px; border: 1.5px dashed var(--ink-2); border-radius: 2px;
+  /* Map view switcher: a 2 × 2 grid on phones. The 1px gaps over a rule-coloured
+     background draw the dividers in either layout. */
+  .segment.views { display: inline-grid; grid-auto-flow: column; gap: 1px; background: var(--rule); }
+  .segment.views button { background: var(--surface); }
+  .segment.views button + button { border-left: 0; }
+  .segment.views button[aria-pressed="true"] { background: var(--accent); }
+  @media (max-width: 560px) {
+    .segment.views { display: grid; grid-auto-flow: row; grid-template-columns: 1fr 1fr; width: 100%; }
+    .segment.views button { min-height: 40px; }
   }
+
+  /* Time slider, with the flooded-area strip drawn above it on the same scale. */
+  .time-control { margin: 0 0 10px; }
+  #strip { display: block; width: 100%; height: 56px; cursor: pointer; touch-action: manipulation; }
+  #time-slider { width: 100%; display: block; margin: 0; }
+  .time-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .time-readout { font-variant-numeric: tabular-nums; font-weight: 650; font-size: 14px; margin-left: 4px; }
+  .time-readout .rel { font-weight: 400; color: var(--ink-2); margin-left: 4px; }
+  .timeline-status { font-size: 12.5px; color: var(--ink-2); margin: 0 0 8px; min-height: 1em; }
+  .timeline-status:empty { display: none; }
 
   .you-are-here-dot {
     width: 14px; height: 14px; border-radius: 50%;
     background: var(--accent); border: 2px solid #fff;
     box-shadow: 0 0 0 1px var(--accent), 0 1px 4px rgba(0,0,0,.4);
+  }
+
+  .print-only { display: none; }
+
+  @media (max-width: 560px) {
+    header { padding: 14px 16px 12px; }
+    main { padding: 12px 16px 32px; }
+    footer { padding: 0 16px 32px; }
+    .banner { padding: 10px 16px; }
+    .panel { padding: 14px 12px; }
+    #map { height: 400px; }
+    #chart { height: 280px; }
+    .controls { gap: 14px 18px; }
+    .flow-control { width: 100%; }
+    .stepper { justify-content: space-between; }
+  }
+
+  /* While printing, the map and chart are laid out at A4 width (see preparePrint). */
+  body.printing #map { width: 680px; max-width: 100%; height: 115mm; }
+  body.printing #chart { height: auto; }
+
+  /* PDF export goes through the browser's print dialog ("Save as PDF"). */
+  @media print {
+    :root, :root:not([data-theme="light"]), :root[data-theme="dark"] {
+      color-scheme: light;
+      --surface: #fff; --plane: #f6f6f4; --ink: #000; --ink-2: #333; --ink-muted: #666;
+      --grid: #ddd; --rule: #bbb; --band-outer: #86b6ef; --band-inner: #2a78d6; --line: #0d366b;
+      --accent: #2a78d6; --critical: #c62828; --warn: #a15c00; --ok: #2f7d3e;
+      --border: #ccc; --shadow: none;
+    }
+    @page { size: A4; margin: 12mm; }
+    body { background: #fff; font-size: 11pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    header { padding: 0 0 8px; border: 0; }
+    main { max-width: none; padding: 0; }
+    footer { max-width: none; padding: 0; font-size: 9pt; }
+    .lang-switch, #status-panel, #controls-panel, .export, .map-tools, .time-buttons,
+    #time-slider, .banner-actions, .leaflet-control-zoom, #timeline-status { display: none !important; }
+    .print-only { display: block; font-size: 10pt; color: var(--ink-2); margin: 10px 0 0; }
+    .banner { position: static; border: 2px solid var(--warn); border-radius: 6px; margin: 0 0 10px; }
+    .banner.stale { border-color: var(--critical); }
+    .panel { box-shadow: none; break-inside: avoid; page-break-inside: avoid; margin-bottom: 10px; padding: 10px; }
+    #map-panel { break-before: page; }
+    #map { width: 100% !important; height: 115mm; }
+    #chart { height: auto; }
+    .facts { grid-template-columns: repeat(2, 1fr); }
+    a { color: inherit; }
   }
 </style>
 </head>
@@ -194,7 +362,7 @@
   <div>
     <h1 data-i18n="title">ManyFEWS — Majalaya flood forecast</h1>
     <p data-i18n="subtitle">Live ensemble forecast for the upper Citarum, West Java. Everything below is
-       computed in your browser: there is no server.</p>
+       computed in your browser: there is no server. All times are WIB (UTC+7).</p>
   </div>
   <div class="lang-switch" role="group" aria-label="Language">
     <button id="lang-en" type="button" aria-pressed="true">EN</button>
@@ -202,12 +370,61 @@
   </div>
 </header>
 
+<div class="banner" id="fresh-banner" role="alert" hidden>
+  <div class="banner-inner">
+    <span class="icon" aria-hidden="true">!</span>
+    <div class="banner-text">
+      <strong id="fresh-title"></strong>
+      <ul id="fresh-reasons"></ul>
+    </div>
+    <div class="banner-actions">
+      <button type="button" class="btn" id="fresh-retry" data-i18n="freshRetry">Check again</button>
+      <button type="button" class="btn" id="fresh-reload" data-i18n="freshReload">Reload page</button>
+    </div>
+  </div>
+</div>
+
 <main>
   <div class="panel" id="status-panel">
     <div class="notice info" id="status">
       <span class="icon"><span class="spinner"></span></span>
       <span id="status-text">Loading the flood model…</span>
     </div>
+  </div>
+
+  <div class="panel dated" id="info-panel" hidden>
+    <div class="facts">
+      <div class="fact">
+        <div class="k" data-i18n="infoIssued">Forecast issued</div>
+        <div class="v" id="fact-issued">—</div>
+        <div class="d" id="fact-issued-detail"></div>
+      </div>
+      <div class="fact">
+        <div class="k" data-i18n="infoComputed">Flood forecast computed</div>
+        <div class="v" id="fact-computed">—</div>
+        <div class="d" id="fact-computed-detail"></div>
+      </div>
+      <div class="fact">
+        <div class="k" data-i18n="infoUpdates">Updated</div>
+        <div class="v" id="fact-updates">—</div>
+        <div class="d" id="fact-updates-detail"></div>
+      </div>
+      <div class="fact">
+        <div class="k" data-i18n="infoValid">Valid until</div>
+        <div class="v" id="fact-valid">—</div>
+        <div class="d" id="fact-valid-detail"></div>
+      </div>
+    </div>
+    <div class="info-foot">
+      <span class="fresh-pill" id="fresh-pill" aria-live="polite"></span>
+      <div class="export" role="group" aria-labelledby="export-label">
+        <span id="export-label" data-i18n="exportLabel">Export</span>
+        <button type="button" class="btn" id="export-csv-6h" data-i18n="exportCsv6h">CSV · 6-hourly</button>
+        <button type="button" class="btn" id="export-csv-daily" data-i18n="exportCsvDaily">CSV · daily</button>
+        <button type="button" class="btn" id="export-pdf" data-i18n="exportPdf" data-i18n-title="exportPdfTitle">PDF</button>
+      </div>
+    </div>
+    <p class="print-only" id="print-meta"></p>
   </div>
 
   <div class="panel" id="controls-panel" hidden>
@@ -228,13 +445,20 @@
         </div>
       </div>
 
-      <div class="control" id="flow-control" hidden>
+      <div class="control flow-control" id="flow-control" hidden>
         <label for="flow-slider" data-i18n="flowLabel">River flow</label>
-        <input type="range" id="flow-slider" min="40" max="300" step="5" value="160">
-      </div>
-      <div class="control" id="flow-readout-wrap" hidden>
-        <label>&nbsp;</label>
-        <span class="readout" id="flow-readout">160 m³/s</span>
+        <input type="range" id="flow-slider" min="40" max="300" step="1" value="160">
+        <div class="stepper">
+          <button type="button" class="btn" data-delta="-10" data-i18n-aria="flowDown10">−10</button>
+          <button type="button" class="btn" data-delta="-1" data-i18n-aria="flowDown1">−1</button>
+          <span class="flow-value">
+            <input type="number" id="flow-input" min="40" max="300" step="1" value="160"
+                   inputmode="numeric" data-i18n-aria="flowInputLabel">
+            <span data-i18n="flowUnit">m³/s</span>
+          </span>
+          <button type="button" class="btn" data-delta="1" data-i18n-aria="flowUp1">+1</button>
+          <button type="button" class="btn" data-delta="10" data-i18n-aria="flowUp10">+10</button>
+        </div>
       </div>
 
       <div class="control" id="storm-control">
@@ -247,38 +471,60 @@
     </div>
   </div>
 
-  <div class="panel" id="chart-panel" hidden>
-    <h2 data-i18n="chartTitleH2">River flow forecast</h2>
+  <div class="panel dated" id="chart-panel" hidden>
+    <h2><span data-i18n="chartTitleH2">River flow forecast</span>
+        <span class="stale-badge" data-i18n="staleBadge" hidden>Out of date</span></h2>
     <p class="sub" id="chart-sub">100 rainfall-runoff parameter sets × 10 weather ensemble members, at six-hourly steps.</p>
-    <svg id="chart" role="img" aria-labelledby="chart-title"></svg>
-    <title id="chart-title" data-i18n="chartTitleSvg">River flow forecast with uncertainty bands</title>
+    <svg id="chart" role="img"></svg>
+    <div class="legend chart-legend" id="chart-legend"></div>
     <div id="verdict" style="margin-top:14px"></div>
   </div>
 
-  <div class="panel" id="map-panel" hidden>
-    <h2 data-i18n="mapTitleH2">Flood depth</h2>
-    <p class="sub" id="map-sub" data-i18n="mapSubDefault">Cells inside the river channel are excluded — the
-       emulator reports water there, but that is just the river.</p>
+  <div class="panel dated" id="map-panel" hidden>
+    <h2><span data-i18n="mapTitleH2">Flood map</span>
+        <span class="stale-badge" data-i18n="staleBadge" hidden>Out of date</span></h2>
+    <p class="sub" id="map-sub" data-i18n="mapSubDefault">The river channel is excluded — the model reports
+       water there, but that is just the river.</p>
     <div class="map-tools">
-      <button id="locate-btn" type="button" aria-pressed="false" data-i18n="locateButton">Show my location</button>
-      <span class="locate-status" id="locate-status" aria-live="polite"></span>
+      <div class="segment views" id="view-control" role="group" data-i18n-aria="mapViewLabel">
+        <button type="button" data-view="peak" aria-pressed="true" data-i18n="mapViewPeak">Peak depth</button>
+        <button type="button" data-view="time" aria-pressed="false" data-i18n="mapViewTime">Depth over time</button>
+        <button type="button" data-view="arrival" aria-pressed="false" data-i18n="mapViewArrival">Arrival time</button>
+        <button type="button" data-view="duration" aria-pressed="false" data-i18n="mapViewDuration">Duration</button>
+      </div>
+      <div class="map-tools-end">
+        <button id="locate-btn" type="button" class="btn" aria-pressed="false" data-i18n="locateButton">Show my location</button>
+        <span class="locate-status" id="locate-status" aria-live="polite"></span>
+      </div>
+    </div>
+    <div class="timeline-status" id="timeline-status" aria-live="polite"></div>
+    <div class="time-control" id="time-control" hidden>
+      <svg id="strip" aria-hidden="true"></svg>
+      <input type="range" id="time-slider" min="0" max="1" step="1" value="0" data-i18n-aria="timeSliderLabel">
+      <div class="time-buttons" id="time-buttons">
+        <button type="button" class="icon-btn" id="time-play" data-i18n-aria="timePlay">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M8 5v14l11-7z"/><path class="pause" d="M7 5h4v14H7zM13 5h4v14h-4z" style="display:none"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="time-prev" data-i18n-aria="timePrev">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 6.4 14 5l-7 7 7 7 1.4-1.4L9.8 12z"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="time-next" data-i18n-aria="timeNext">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 17.6 10 19l7-7-7-7-1.4 1.4 5.6 5.6z"/></svg>
+        </button>
+        <button type="button" class="btn" id="time-now" data-i18n="timeNow">Now</button>
+        <output class="time-readout" id="time-readout" for="time-slider"></output>
+      </div>
     </div>
     <div id="map"></div>
     <div class="stats" id="stats"></div>
-    <div class="legend">
-      <span data-i18n="legendDepth">Depth</span>
-      <div>
-        <div class="ramp"></div>
-        <div class="ticks"><span>0</span><span>1</span><span>2</span><span>3 m+</span></div>
-      </div>
-      <span class="limit-swatch" aria-hidden="true"></span>
-      <span data-i18n="legendLimit">Prediction area limit</span>
-    </div>
+    <div class="legend" id="map-legend"></div>
+    <p class="note" id="map-note" data-i18n="timeNote" hidden></p>
   </div>
 
-  <div class="panel" id="table-panel" hidden>
-    <h2 data-i18n="tableTitleH2">Daily summary</h2>
-    <p class="sub" data-i18n="tableSub">Peak flow per day across all members and parameter sets.</p>
+  <div class="panel dated" id="table-panel" hidden>
+    <h2><span data-i18n="tableTitleH2">Daily summary</span>
+        <span class="stale-badge" data-i18n="staleBadge" hidden>Out of date</span></h2>
+    <p class="sub" data-i18n="tableSub">Peak flow per WIB calendar day across all members and parameter sets.</p>
     <div class="scroll"><table class="summary" id="summary"></table></div>
   </div>
 </main>
@@ -298,6 +544,9 @@
         range the fitted cubics diverge, so the input is clamped.</li>
     <li>Depth depends on peak flow alone — no hydrograph shape, no antecedent
         floodplain wetness, no breaches or blockages.</li>
+    <li>Arrival times and durations only say when the river flow is high enough
+        to flood each place. They are at six-hour resolution and include no
+        travel time across the floodplain.</li>
     <li>The map only predicts depth inside the flood grid shown as a dashed box —
         nothing is known outside it.</li>
     <li>Uncertainty shown is parametric only. It says nothing about whether the
@@ -307,7 +556,7 @@
   <h3 data-i18n="footerDevTitle">Developers</h3>
   <p data-i18n-html="footerDevCredit">Created by Sim Reaney. Source code available on <a href="https://github.com/simreaney/ManyFEWS">GitHub</a>.</p>
   <p data-i18n-html="footerDevProject">This is from the <a href="https://gtr.ukri.org/find-research-and-innovation/project/0705b67b-a8e7-48d0-a7d4-a0127e641065">JavaFloodOne research project</a>, co-funded by NERC in the UK and Ristekdikti in Indonesia.</p>
-  <p data-i18n="footerDevPartners">The project was a collaboration between Durham University, UK, The Bandung Institute of Technology (ITB), Indonesia, and the UK Centre Ecology and Hydrology, UK.</p>
+  <p data-i18n="footerDevPartners">The project was a collaboration between Durham University, UK, the Bandung Institute of Technology (ITB), Indonesia, and the UK Centre for Ecology &amp; Hydrology, UK.</p>
 </footer>
 
 <script src="vendor/leaflet.js"></script>

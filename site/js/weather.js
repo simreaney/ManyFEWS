@@ -13,6 +13,11 @@
 const ENSEMBLE_URL = 'https://ensemble-api.open-meteo.com/v1/ensemble';
 const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
 
+// gfs_seamless takes its first ten days from GEFS 0.25°, so that model's run
+// metadata dates the part of the forecast that matters. Same CORS policy as
+// the data endpoints.
+const RUN_META_URL = 'https://ensemble-api.open-meteo.com/data/ncep_gefs025/static/meta.json';
+
 const HOURLY = [
   'precipitation',
   'temperature_2m',
@@ -23,6 +28,8 @@ const HOURLY = [
 
 const KELVIN = 273.15;
 const BUCKET_HOURS = 6;
+export const STEP_MS = BUCKET_HOURS * 3600 * 1000;
+const SERIES_KEYS = ['times', 'rh', 'tmaxK', 'tminK', 'windU', 'windV', 'precip'];
 
 function isoDate(date) {
   return date.toISOString().slice(0, 10);
@@ -35,9 +42,68 @@ function daysFromToday(offset) {
 
 async function getJson(url, params) {
   const query = new URLSearchParams({ ...params, timeformat: 'unixtime', timezone: 'UTC' });
-  const response = await fetch(`${url}?${query}`);
+  // no-cache: revalidate, so a periodic refresh cannot be served yesterday's copy.
+  const response = await fetch(`${url}?${query}`, { cache: 'no-cache' });
   if (!response.ok) throw new Error(`Open-Meteo returned HTTP ${response.status}`);
   return response.json();
+}
+
+/**
+ * When the weather model behind the ensemble last ran, and how often it runs.
+ *
+ * @returns {Promise<{model: string, initialisedAt: Date, availableAt: Date, updateIntervalMs: number}>}
+ */
+export async function fetchRunInfo() {
+  const response = await fetch(RUN_META_URL, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`Open-Meteo returned HTTP ${response.status}`);
+  const meta = await response.json();
+  const init = Number(meta.last_run_initialisation_time);
+  const available = Number(meta.last_run_availability_time);
+  const interval = Number(meta.update_interval_seconds);
+  if (!(init > 0 && available > 0 && interval > 0)) {
+    throw new Error('Open-Meteo model metadata is missing run times');
+  }
+  return {
+    model: 'NCEP GEFS',
+    initialisedAt: new Date(init * 1000),
+    availableAt: new Date(available * 1000),
+    updateIntervalMs: interval * 1000,
+  };
+}
+
+/** True if a series has no missing six-hour steps. */
+export function isContinuous(series) {
+  const { times } = series;
+  for (let i = 1; i < times.length; i++) {
+    if (times[i] - times[i - 1] !== STEP_MS) return false;
+  }
+  return times.length > 0;
+}
+
+/**
+ * Make ensemble members safe to pool, and say what was lost doing it.
+ *
+ * bucketTo6h drops incomplete buckets, so a member with a hole in its data
+ * comes back shorter *and shifted*: pooling it step by step with the others
+ * would mix different times. Such members are left out. The rest are cut to
+ * their common length, since members can end at different times.
+ *
+ * @returns {{members: object[], dropped: number, trimmedSteps: number}}
+ */
+export function reconcileMembers(members) {
+  const continuous = members.filter(isContinuous);
+  if (!continuous.length) throw new Error('No ensemble member had a complete series');
+  const start = continuous[0].times[0].getTime();
+  const kept = continuous.filter((m) => m.times[0].getTime() === start);
+
+  const length = Math.min(...kept.map((m) => m.times.length));
+  const longest = Math.max(...kept.map((m) => m.times.length));
+  const trimmed = kept.map((m) => {
+    const out = { ...m };
+    for (const key of SERIES_KEYS) out[key] = m[key].slice(0, length);
+    return out;
+  });
+  return { members: trimmed, dropped: members.length - kept.length, trimmedSteps: longest - length };
 }
 
 /** Wind speed and meteorological direction to components, m/s. */
