@@ -78,6 +78,7 @@ const state = {
   overlay: null,
   canvas: null,
   limitBox: null,
+  extent: null,        // model domain outline (GeoJSON), see loadExtent
   cellLookup: null,
   userMarker: null,
   userAccuracyCircle: null,
@@ -512,6 +513,34 @@ const DEPTH_LUT = Array.from({ length: 256 }, (_, k) => {
 const depthColour = (d) => DEPTH_LUT[Math.min(255, Math.floor((d / MAX_DEPTH_M) * 255))];
 
 /**
+ * The hydraulic model's domain, as a WGS84 GeoJSON polygon, or null if it is
+ * unavailable — the map then outlines the grid's bounding box instead.
+ *
+ * Made from extent.gpkg (a polygonised 1 m raster). That file is labelled
+ * EPSG:21148 (Batavia / UTM 48S), but its coordinates line up with the emulator
+ * cells only when read as WGS84 / UTM 48S (EPSG:32748) — with the Batavia datum
+ * shift the polygon lands ~200 m off. Simplified by 1 m to remove the raster
+ * staircase, with the 1 m² single-pixel holes dropped:
+ *
+ *   ogr2ogr -f GeoJSON site/data/extent.geojson extent.gpkg \
+ *     -s_srs EPSG:32748 -t_srs EPSG:4326 -simplify 1 \
+ *     -lco COORDINATE_PRECISION=6 -lco RFC7946=YES -nln extent \
+ *     -dialect SQLite -sql "SELECT MakePolygon(ExteriorRing(geom)) AS geom FROM output"
+ */
+async function loadExtent() {
+  try {
+    const response = await fetch('data/extent.geojson');
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const extent = await response.json();
+    if (extent?.features?.[0]?.geometry?.type !== 'Polygon') throw new Error('expected one Polygon');
+    return extent;
+  } catch (error) {
+    console.warn('Model domain outline unavailable; outlining the grid instead.', error);
+    return null;
+  }
+}
+
+/**
  * Build the map. The container must already be visible: Leaflet reads its size
  * on construction, and a hidden element is zero by zero, which makes fitBounds
  * settle on zoom 0 and show the whole world.
@@ -530,17 +559,25 @@ function initMap() {
   state.canvas.height = g.n_row;
   state.overlay = L.imageOverlay('', bounds, { opacity: 0.78, interactive: false }).addTo(state.map);
 
-  // Outline the extent the emulator actually has predictions for — the
-  // basemap keeps panning past it, but depth is only ever computed inside.
-  state.limitBox = L.rectangle(bounds, {
+  // Outline the hydraulic model's domain — the basemap keeps panning past it,
+  // but depth is only ever computed inside. Falls back to the grid's bounding
+  // box if the outline did not load.
+  const limit = state.extent
+    ? L.GeoJSON.coordsToLatLngs(state.extent.features[0].geometry.coordinates, 1)
+    : L.latLngBounds(bounds);
+  const limitStyle = {
     color: cssVar('--ink-2') || '#52514e',
     weight: 1.5,
     dashArray: '6 4',
     fill: false,
     interactive: true,
-  }).addTo(state.map).bindTooltip(t('limitTooltip'));
+  };
+  state.limitBox = (state.extent ? L.polygon(limit, limitStyle) : L.rectangle(limit, limitStyle))
+    .addTo(state.map).bindTooltip(t('limitTooltip'), { sticky: true });
 
   state.map.invalidateSize();
+  // Fit the flood grid, not the domain: the domain is ~1 km taller, and fitting
+  // it costs a zoom level for little benefit.
   state.map.fitBounds(bounds);
   state.map.on('click', (event) => {
     const html = describeCell(event.latlng);
@@ -1403,7 +1440,10 @@ async function main() {
     setStatusKey('statusLoadingModelSized', [() => formatNumber(MODEL_SIZE_MB, 1)]);
     state.emulator = await FloodEmulator.load('data');
     state.meta = state.emulator.meta;
-    state.params = await (await fetch('data/params.json')).json();
+    [state.params, state.extent] = await Promise.all([
+      fetch('data/params.json').then((response) => response.json()),
+      loadExtent(),
+    ]);
 
     adoptForecastData(await loadForecastData((key) => setStatusKey(key)));
     await recomputeForecast();
