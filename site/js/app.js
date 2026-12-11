@@ -401,8 +401,8 @@ function drawChart(size = null) {
 
   const threshold = state.meta.flood_threshold_m3s;
   const bands = pooledPerStep.map((p) => ({
-    p10: percentileOf(p, 10), p30: percentileOf(p, 30),
-    p50: percentileOf(p, 50), p90: percentileOf(p, 90),
+    p10: percentileOf(p, 10), p33: percentileOf(p, 33),
+    p50: percentileOf(p, 50), p66: percentileOf(p, 66), p90: percentileOf(p, 90),
   }));
 
   const yMax = niceCeiling(Math.max(threshold * 1.25, ...bands.map((b) => b.p90)) * 1.08);
@@ -447,7 +447,7 @@ function drawChart(size = null) {
   // covering the data.
   const legendItems = [
     ['<span class="swatch" style="background:var(--band-outer)"></span>', t('chartLegendP10P90')],
-    ['<span class="swatch" style="background:var(--band-inner)"></span>', t('chartLegendP30P50')],
+    ['<span class="swatch" style="background:var(--band-inner)"></span>', t('chartLegendP33P66')],
     ['<span class="hline" style="border-color:var(--line)"></span>', t('chartLegendMedian')],
   ];
   if (markerStep !== null) legendItems.push(['<span class="vline"></span>', t('chartLegendMapTime')]);
@@ -481,7 +481,7 @@ function drawChart(size = null) {
             font-size="11.5" fill="var(--ink-2)">${t('chartAxisTime')}</text>
 
       <path d="${area('p10', 'p90')}" fill="var(--band-outer)"/>
-      <path d="${area('p30', 'p50')}" fill="var(--band-inner)"/>
+      <path d="${area('p33', 'p66')}" fill="var(--band-inner)"/>
       <path d="${line('p50')}" fill="none" stroke="var(--line)" stroke-width="2"/>
 
       <line x1="${pad.left}" x2="${w - pad.right}" y1="${y(threshold)}" y2="${y(threshold)}"
