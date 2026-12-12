@@ -83,7 +83,7 @@ class EnsembleFlows:
         return self.flow_m3s[:, step, :].ravel()
 
     def percentiles(
-        self, pcts: tuple[float, ...] = (10.0, 30.0, 50.0, 90.0)
+        self, pcts: tuple[float, ...] = (10.0, 33.0, 50.0, 66.0, 90.0)
     ) -> np.ndarray:
         """Flow percentiles across pooled samples: (n_steps, len(pcts))."""
         pooled = self.flow_m3s.transpose(1, 0, 2).reshape(self.n_steps, -1)
@@ -101,7 +101,7 @@ class EnsembleFlows:
     def to_csv(self, path: str | Path) -> None:
         """Write a tidy per-step summary."""
         pct = self.percentiles()
-        header = "time,rainfall_mm_day,flow_p10,flow_p30,flow_p50,flow_p90"
+        header = "time,rainfall_mm_day,flow_p10,flow_p33,flow_p50,flow_p66,flow_p90"
         rows = np.column_stack([self.median_rainfall(), pct])
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(header + "\n")

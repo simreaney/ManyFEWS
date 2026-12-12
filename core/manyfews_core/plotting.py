@@ -37,7 +37,7 @@ __all__ = [
 # Ordinal steps from the blue sequential ramp; validated light->dark with visible
 # gaps and a light end that clears the surface.
 BAND_OUTER = "#86b6ef"  # p10-p90
-BAND_INNER = "#2a78d6"  # p30-p50
+BAND_INNER = "#2a78d6"  # p33-p66
 LINE_MEDIAN = "#0d366b"
 TRACE = "#5598e7"  # individual parameter-set traces
 RAIN = "#2a78d6"
@@ -126,7 +126,7 @@ def flow_fan(
         flows = flows.transpose(1, 0, 2).reshape(flows.shape[1], -1)
     x = _times(times)
 
-    p10, p30, p50, p90 = np.percentile(flows, [10, 30, 50, 90], axis=1)
+    p10, p33, p50, p66, p90 = np.percentile(flows, [10, 33, 50, 66, 90], axis=1)
 
     if show_traces:
         for j in range(flows.shape[1]):
@@ -136,7 +136,7 @@ def flow_fan(
         x, p10, p90, color=BAND_OUTER, lw=0, zorder=2, label="10th–90th percentile"
     )
     ax.fill_between(
-        x, p30, p50, color=BAND_INNER, lw=0, zorder=3, label="30th–50th percentile"
+        x, p33, p66, color=BAND_INNER, lw=0, zorder=3, label="33rd–66th percentile"
     )
     ax.plot(x, p50, color=LINE_MEDIAN, lw=2, zorder=4, label="Median")
 

@@ -57,7 +57,7 @@ def test_ensemble_summary_helpers(synthetic_weather, params):
     ens = run_ensemble([synthetic_weather] * 2, state, params)
 
     assert ens.flow_m3s.shape == (2, len(synthetic_weather), 100)
-    assert ens.percentiles().shape == (len(synthetic_weather), 4)
+    assert ens.percentiles().shape == (len(synthetic_weather), 5)
     assert 0 <= ens.peak_step() < ens.n_steps
     assert ens.pooled(0).shape == (200,)
 
