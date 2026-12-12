@@ -3,7 +3,12 @@ name: Flood Alert Check
 on:
   schedule:
     - cron: '0 6 * * *'  # Daily at 06:00 UTC
-  workflow_dispatch: {}   # Manual trigger for testing
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Log alerts without sending SMS'
+        type: boolean
+        default: false
 
 jobs:
   check-forecast:
@@ -28,3 +33,4 @@ jobs:
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
           TWILIO_PHONE_NUMBER: ${{ secrets.TWILIO_PHONE_NUMBER }}
           ALERT_PHONE_NUMBERS: ${{ secrets.ALERT_PHONE_NUMBERS }}
+          ALERT_DRY_RUN: ${{ inputs.dry_run }}

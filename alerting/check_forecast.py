@@ -102,7 +102,7 @@ def check_thresholds(config, times, flows, rainfall):
         peak_flow = float(flows[peak_idx])
         logger.info(
             "Peak river flow (p%d): %.1f m3/s (threshold: %.1f)",
-            config["percentile"],
+            config.get("percentile", 90),
             peak_flow,
             flow_threshold,
         )
@@ -111,7 +111,7 @@ def check_thresholds(config, times, flows, rainfall):
             start = times[np.argmax(exceeded)]
             end = times[len(exceeded) - 1 - np.argmax(exceeded[::-1])]
             alerts.append({
-                "metric": f"River flow (p{config['percentile']})",
+                "metric": f"River flow (p{config.get('percentile', 90)})",
                 "value": f"{peak_flow:.1f} m3/s",
                 "threshold": f"{flow_threshold:.1f} m3/s",
                 "start": format_time(start),
@@ -142,10 +142,14 @@ def check_thresholds(config, times, flows, rainfall):
     return alerts
 
 
+def _redact(number):
+    return f"***{number[-4:]}" if len(number) >= 4 else "***"
+
+
 def send_sms(phone_numbers, message, dry_run=False):
     if dry_run:
         logger.info("DRY RUN — would send to %d number(s): %s", len(phone_numbers), message)
-        return
+        return True
 
     from twilio.rest import Client
 
@@ -154,12 +158,15 @@ def send_sms(phone_numbers, message, dry_run=False):
     from_number = os.environ["TWILIO_PHONE_NUMBER"]
 
     client = Client(account_sid, auth_token)
+    successes = 0
     for number in phone_numbers:
         try:
             client.messages.create(body=message, from_=from_number, to=number)
-            logger.info("Sent SMS to %s", number)
+            logger.info("Sent SMS to %s", _redact(number))
+            successes += 1
         except Exception as e:
-            logger.error("Failed to send SMS to %s: %s", number, e)
+            logger.error("Failed to send SMS to %s: %s", _redact(number), e)
+    return successes > 0
 
 
 def main():
@@ -187,13 +194,19 @@ def main():
     )
     site_url = config.get("site_url", "")
 
+    any_sent = False
     for alert in alerts:
         message = template.format(site_url=site_url, **alert)
         logger.info("Alert: %s", message)
         if phone_numbers:
-            send_sms(phone_numbers, message, dry_run=dry_run)
+            if send_sms(phone_numbers, message, dry_run=dry_run):
+                any_sent = True
         else:
             logger.warning("No phone numbers configured — alert not sent")
+
+    if phone_numbers and not any_sent and not dry_run:
+        logger.error("All SMS sends failed")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
