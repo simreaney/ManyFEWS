@@ -45,7 +45,7 @@ function headerLines(info) {
  * Six-hourly rows: flow percentiles, and flooded area if the timeline is ready.
  *
  * @param {object} info export context (see app.js exportContext)
- * @param {{time: Date, p10: number, p30: number, p50: number, p90: number}[]} steps
+ * @param {{time: Date, p10: number, p33: number, p50: number, p66: number, p90: number}[]} steps
  * @param {object|null} timeline from computeTimeline
  */
 export function sixHourlyCsv(info, steps, timeline) {
@@ -53,13 +53,13 @@ export function sixHourlyCsv(info, steps, timeline) {
   const lines = headerLines(info);
   lines.push(row([
     'time_utc', 'date_wib', 'time_wib',
-    'flow_p10_m3s', 'flow_p30_m3s', 'flow_p50_m3s', 'flow_p90_m3s',
+    'flow_p10_m3s', 'flow_p33_m3s', 'flow_p50_m3s', 'flow_p66_m3s', 'flow_p90_m3s',
     `flooded_area_m2_p${pct}`, `max_depth_m_p${pct}`, 'p90_above_flood_threshold',
   ]));
   steps.forEach((s, i) => {
     lines.push(row([
       s.time.toISOString().replace('.000Z', 'Z'), formatDate(s.time), formatClock(s.time),
-      fixed(s.p10, 2), fixed(s.p30, 2), fixed(s.p50, 2), fixed(s.p90, 2),
+      fixed(s.p10, 2), fixed(s.p33, 2), fixed(s.p50, 2), fixed(s.p66, 2), fixed(s.p90, 2),
       timeline ? timeline.stepWet[i] * CELL_AREA_M2 : '',
       timeline ? fixed(timeline.stepMax[i], 2) : '',
       s.p90 >= info.threshold ? 'yes' : 'no',

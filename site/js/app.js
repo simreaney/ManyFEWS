@@ -1174,8 +1174,9 @@ async function exportCsv(kind) {
     const { times, pooledPerStep } = state.ensemble;
     const steps = times.map((time, i) => ({
       time,
-      p10: percentileOf(pooledPerStep[i], 10), p30: percentileOf(pooledPerStep[i], 30),
-      p50: percentileOf(pooledPerStep[i], 50), p90: percentileOf(pooledPerStep[i], 90),
+      p10: percentileOf(pooledPerStep[i], 10), p33: percentileOf(pooledPerStep[i], 33),
+      p50: percentileOf(pooledPerStep[i], 50), p66: percentileOf(pooledPerStep[i], 66),
+      p90: percentileOf(pooledPerStep[i], 90),
     }));
     downloadText(`manyfews-majalaya-6h-${stamp}WIB${suffix}.csv`, sixHourlyCsv(info, steps, timeline));
   } else {
