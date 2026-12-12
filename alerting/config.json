@@ -1,0 +1,9 @@
+{
+  "thresholds": {
+    "river_flow_m3s": 50.0,
+    "rainfall_mm_day": 100.0
+  },
+  "alert_message": "ManyFEWS Alert: {metric} forecast to reach {value} (threshold: {threshold}) between {start} and {end}. See {site_url}",
+  "site_url": "https://example.com",
+  "percentile": 90
+}
