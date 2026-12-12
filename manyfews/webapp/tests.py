@@ -55,7 +55,7 @@ class TrmnlDisplayTests(TestCase):
     def test_trmnl_display_returns_5_day_bars(self):
         response = self.client.get(reverse("trmnl_display"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.content.decode().count("bar-column"), 5)
+        self.assertEqual(response.content.decode().count('class="bar-column"'), 5)
 
 
 class ConverterTestCase(TestCase):

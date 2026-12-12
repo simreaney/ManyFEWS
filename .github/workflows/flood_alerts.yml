@@ -1,0 +1,36 @@
+name: Flood Alert Check
+
+on:
+  schedule:
+    - cron: '0 6 * * *'  # Daily at 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Log alerts without sending SMS'
+        type: boolean
+        default: false
+
+jobs:
+  check-forecast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install ./core
+          pip install -r alerting/requirements.txt
+
+      - name: Run flood alert check
+        run: python alerting/check_forecast.py
+        env:
+          MANYFEWS_DATA_DIR: ${{ github.workspace }}/Data
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_PHONE_NUMBER: ${{ secrets.TWILIO_PHONE_NUMBER }}
+          ALERT_PHONE_NUMBERS: ${{ secrets.ALERT_PHONE_NUMBERS }}
+          ALERT_DRY_RUN: ${{ inputs.dry_run }}
